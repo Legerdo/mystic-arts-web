@@ -21,7 +21,7 @@ async def run(args):
             report['checks']['defaultVolumeIsReduced']=await p.locator('#volume').input_value()=='35'
             await p.locator('#volume').evaluate("el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}")
             report['checks']['volumeUpdatesLive']=await p.locator('#volume-value').inner_text()=='62%'
-            report['checks']['volumePersists']=await p.evaluate('localStorage.getItem(\"mystic.phaser.native.volume.v1\')===\"62\"')
+            report['checks']['volumePersists']=await p.evaluate('localStorage.getItem("mystic.phaser.native.volume.v1")==="62"')
             local_manifest=(here/'dist/build-manifest.json').read_bytes()
             manifest_response=await p.request.get(url+'build-manifest.json')
             assert manifest_response.ok and await manifest_response.body()==local_manifest,'Served build differs from local release'

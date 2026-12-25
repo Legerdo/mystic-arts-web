@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mystic Arts</title>
 <link rel="stylesheet" href="./layout.css"></head>
 <body data-view="game"><div id="app">
-<header><h1>Mystic Arts</h1><div class="actions"><button id="start">게임 실행</button><button id="expand" aria-pressed="false">화면 확대</button><button id="fullscreen">전체화면</button><label><input id="mute" type="checkbox">음소거</label></div></header>
+<header><h1>Mystic Arts</h1><div class="actions"><button id="start">게임 실행</button><button id="expand" aria-pressed="false">화면 확대</button><button id="fullscreen">전체화면</button><label class="volume-control" for="volume"><span>볼륨</span><input id="volume" type="range" min="0" max="100" step="1" value="35" aria-label="사운드 볼륨"><output id="volume-value" for="volume">35%</output></label><label><input id="mute" type="checkbox">음소거</label></div></header>
 
 <main>
 <aside id="basic" class="guide" aria-label="기본 조작과 콤보"><div class="guide-head"><h2>기본 · 콤보</h2><div class="pager"><button data-step="-1" aria-label="이전 조작">‹</button><span class="page"></span><button data-step="1" aria-label="다음 조작">›</button></div></div>

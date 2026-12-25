@@ -1,17 +1,18 @@
-const $=s=>document.querySelector(s),SAVE='mystic.phaser.native.save.v1';
+const $=s=>document.querySelector(s),SAVE='mystic.phaser.native.save.v1',VOLUME='mystic.phaser.native.volume.v1';
+const storedVolume=localStorage.getItem(VOLUME);let volume=storedVolume===null?35:Number(storedVolume);if(!Number.isFinite(volume))volume=35;volume=Math.round(Math.max(0,Math.min(100,volume)));
 let worker,game,texture,scene,held=0,synth,context,master,music=[],musicFlags=[],muted=false,frameImage;
 const voices=new Map(),keys=new Set();let midiVolume=127;
 const state={ready:false,error:null,frames:0,game:null,sounds:0,midi:0,saves:0,measurement:null};
 let meter=null,previous=null;
 const mapping={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8,KeyZ:0x150,Space:0x150,Enter:0x50,KeyC:0x100,KeyX:0x220,KeyB:0x200,Escape:0xa0,F1:0x80,F5:0x8000,F6:0x8000};
 function fail(e){state.error=String(e);$('#status').textContent='실행 오류: '+e;console.error(e);worker?.terminate();}
+function applyVolume(){const level=muted?0:volume/100;if(master)master.gain.value=level;synth?.setMasterVol(.4*midiVolume/127*level);}
 async function audio(){
  if(context){await context.resume();return;}
  // This TinySynth version creates its own context (ignoring internalcontext
  // in constructor options). Share it with PCM so EXIT suspends all audio.
  synth=new WebAudioTinySynth({quality:1,useReverb:1,voices:64});context=synth.actx;await context.resume();
- master=context.createGain();master.gain.value=muted?0:1;master.connect(context.destination);
- synth.setMasterVol(muted?0:.4);synth.setLoop(1);
+ master=context.createGain();master.connect(context.destination);applyVolume();synth.setLoop(1);
  const a=await(await fetch('./assets.json')).json();
  musicFlags=a.musicFlags;
  music=await Promise.all(Array.from({length:a.music},async(_,i)=>(await fetch(`./audio/mlk-${String(i).padStart(3,'0')}.mid`)).arrayBuffer()));
@@ -39,7 +40,7 @@ function effect(c){
    else if(c.op==='dsRelease'){stop();voices.delete(c.id);}
  }else if(c.op==='midi'){if(!music[c.id])throw Error('Missing music '+c.id);synth.stopMIDI();synth.loadMIDI(music[c.id]);synth.setLoop(musicFlags[c.id]&1);synth.playMIDI();state.midi++;}
  else if(c.op==='midiStop')synth.stopMIDI();
- else if(c.op==='midiVolume'){midiVolume=c.volume;synth.setMasterVol(muted?0:.4*c.volume/127);}
+ else if(c.op==='midiVolume'){midiVolume=c.volume;applyVolume();}
  else if(c.op==='save'){if(c.name!=='savedata/mystic0.dat')throw Error('Unrecognized save slot '+c.name);localStorage.setItem(SAVE,JSON.stringify(c.data));state.saves++;}
 }
 function measureRendered(){
@@ -76,7 +77,10 @@ $('#start').onclick=async()=>{
  }catch(e){fail(e);}
 };
 $('#measure').onclick=()=>{if(meter)return;meter={start:performance.now(),times:[],renders:[]};previous=null;state.measurement=null;state.workerSamples=null;worker.postMessage({type:'measureStart'});$('#fps').textContent='10초 측정 중';$('#game').focus();};
-$('#mute').onchange=e=>{muted=e.target.checked;synth?.setMasterVol(muted?0:.4*midiVolume/127);if(master)master.gain.value=muted?0:1;};
+$('#volume').value=String(volume);$('#volume-value').textContent=`${volume}%`;
+$('#volume').oninput=e=>{volume=Number(e.target.value);$('#volume-value').textContent=`${volume}%`;applyVolume();};
+$('#volume').onchange=()=>localStorage.setItem(VOLUME,String(volume));
+$('#mute').onchange=e=>{muted=e.target.checked;applyVolume();};
 function input(){held=0;for(const key of keys)held|=mapping[key];worker?.postMessage({type:'input',bits:held});}
 addEventListener('keydown',e=>{if(document.body.dataset.view!=='game'||e.target.closest('button,input,a,select'))return;if(mapping[e.code]){e.preventDefault();keys.add(e.code);input();}});
 addEventListener('keyup',e=>{if(mapping[e.code]){e.preventDefault();keys.delete(e.code);input();}});

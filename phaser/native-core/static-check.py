@@ -18,6 +18,10 @@ async def run(args):
         async with async_playwright() as pw:
             b=await pw.chromium.launch(channel='chrome',headless=True);ctx=await b.new_context(viewport={'width':1100,'height':900});p=await ctx.new_page();p.on('pageerror',lambda e:report['errors'].append(str(e)))
             response=await p.goto(url);report['browser']=b.version;report['headers']=dict(response.headers)
+            report['checks']['defaultVolumeIsReduced']=await p.locator('#volume').input_value()=='35'
+            await p.locator('#volume').evaluate("el=>{el.value='62';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}")
+            report['checks']['volumeUpdatesLive']=await p.locator('#volume-value').inner_text()=='62%'
+            report['checks']['volumePersists']=await p.evaluate('localStorage.getItem(\"mystic.phaser.native.volume.v1\')===\"62\"')
             local_manifest=(here/'dist/build-manifest.json').read_bytes()
             manifest_response=await p.request.get(url+'build-manifest.json')
             assert manifest_response.ok and await manifest_response.body()==local_manifest,'Served build differs from local release'
@@ -40,7 +44,7 @@ async def run(args):
             await p.keyboard.press('KeyX',delay=150);await p.wait_for_timeout(300)
             state=await p.evaluate('mysticNative.snapshot()');report['offlineState']=state;report['checks']['offlineContinues']=state['error'] is None and state['game']['mode']==4
             await p.locator('canvas').screenshot(path=str(out/'offline-play.png'));await ctx.set_offline(False)
-            await p.reload();await p.click('#start');await p.wait_for_function('mysticNative.snapshot().ready');state=await p.evaluate('mysticNative.snapshot()');report['reloadState']=state
+            await p.reload();report['checks']['volumeRestoredAfterReload']=await p.locator('#volume').input_value()=='62';await p.click('#start');await p.wait_for_function('mysticNative.snapshot().ready');state=await p.evaluate('mysticNative.snapshot()');report['reloadState']=state
             report['checks']['nativeSaveReadback']=state['saveRead']['present'] and state['saveRead']['bytes']==20 and state['saveRead']['roundMask']==int.from_bytes(bytes(data[16:20]),'little')
             report['checks']['saveBytesSurviveReload']=(await p.evaluate('localStorage.getItem("mystic.phaser.native.save.v1")'))==saved
             report['checks']['noIsolationHeaders']=not report['platform']['crossOriginIsolated'] and not any(k.startswith('cross-origin-') for k in report['headers'])
